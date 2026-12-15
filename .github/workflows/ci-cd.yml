@@ -33,3 +33,24 @@ jobs:
 
       - name: Type check
         run: npm run types
+
+  test:
+    name: Cypress tests (Docker image)
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t todomvc:ci .
+
+      - name: Start container
+        run: docker run -d --name todomvc -p 8080:80 todomvc:ci
+
+      - name: Run Cypress tests
+        uses: cypress-io/github-action@v6
+        with:
+          config: baseUrl=http://localhost:8080
+          wait-on: http://localhost:8080/healthz
+          wait-on-timeout: 60
