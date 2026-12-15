@@ -1,0 +1,6 @@
+.git
+node_modules
+cypress
+img
+*.md
+js/bundle.js
