@@ -92,15 +92,10 @@ Cypress.Commands.add('createTodo', function (todo) {
   .contains('li', todo.trim(), { log: false })
 })
 
+// Injecte axe-core (moteur des tests d'accessibilité) dans la page testée.
+// cy.injectAxe() (plugin cypress-axe) lit axe-core depuis les node_modules
+// du runner Cypress : l'application testée n'a donc pas besoin de servir
+// ce fichier, ce qui permet de tester aussi l'image Docker de production.
 Cypress.Commands.add('addAxeCode', () => {
-  cy.window({ log: false }).then((win) => {
-    return new Promise((resolve) => {
-      const script = win.document.createElement('script')
-
-      script.src = '/node_modules/axe-core/axe.min.js'
-      script.addEventListener('load', resolve)
-
-      win.document.head.appendChild(script)
-    })
-  })
+  cy.injectAxe()
 })
