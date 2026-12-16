@@ -1,0 +1,42 @@
+name: Test
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Cypress tests (Docker image)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true          # keep the image on the runner, no push
+          tags: todomvc:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Start container
+        run: docker run -d --name todomvc -p 8080:80 todomvc:ci
+
+      - name: Run Cypress tests
+        uses: cypress-io/github-action@v6
+        # 1. Install dependencies (npm ci)
+        # 2. Cache npm and the Cypress binary (~/.npm, ~/.cache/Cypress)
+        # 3. Check the Cypress binary (npx cypress verify)
+        # 4. Wait for the app (curl -sf http://localhost:8080/healthz)
+        # 5. Run the tests (npx cypress run --config baseUrl=http://localhost:8080)
+        with:
+          config: baseUrl=http://localhost:8080
+          wait-on: http://localhost:8080/healthz
+          wait-on-timeout: 60
