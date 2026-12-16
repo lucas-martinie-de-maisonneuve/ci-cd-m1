@@ -1,0 +1,57 @@
+name: Notify webhook
+description: Build the pipeline result message and post it to a chat webhook
+
+inputs:
+  webhook:
+    description: Webhook URL
+    required: true
+  status:
+    description: "Overall result: success, failure or cancelled"
+    required: true
+  failed-jobs:
+    description: Names of the failed jobs
+    required: false
+    default: ""
+  bold:
+    description: Bold marker of the chat syntax (e.g. ** or *)
+    required: true
+  link-template:
+    description: Link syntax, {url} is replaced by the run URL
+    required: true
+  json-key:
+    description: JSON key holding the message (e.g. content or text)
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Send message
+      shell: bash
+      env:
+        WEBHOOK: ${{ inputs.webhook }}
+        STATUS: ${{ inputs.status }}
+        FAILED_JOBS: ${{ inputs.failed-jobs }}
+        BOLD: ${{ inputs.bold }}
+        LINK_TEMPLATE: ${{ inputs.link-template }}
+        JSON_KEY: ${{ inputs.json-key }}
+        WORKFLOW: ${{ github.workflow }}
+        REF: ${{ github.head_ref || github.ref_name }}
+        SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        COMMIT_MSG: ${{ github.event.head_commit.message || github.event.pull_request.title }}
+        AUTHOR: ${{ github.actor }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        if [ "$STATUS" = "success" ]; then ICON="✅"; else ICON="❌"; fi
+        TEXT="$ICON ${BOLD}${WORKFLOW}${BOLD}: $STATUS
+        Branch: $REF
+        Commit: ${SHA::7} - ${COMMIT_MSG%%$'\n'*}
+        Author: $AUTHOR"
+        if [ -n "$FAILED_JOBS" ]; then
+          TEXT="$TEXT
+        Failed: $FAILED_JOBS"
+        fi
+        LINK="${LINK_TEMPLATE//'{url}'/$RUN_URL}"
+        TEXT="$TEXT
+        $LINK"
+        jq -n --arg key "$JSON_KEY" --arg text "$TEXT" '{($key): $text}' \
+          | curl -fsS -X POST -H "Content-Type: application/json" -d @- "$WEBHOOK"

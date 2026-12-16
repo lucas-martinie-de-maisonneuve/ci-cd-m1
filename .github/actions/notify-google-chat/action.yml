@@ -1,0 +1,23 @@
+name: Notify Google Chat
+description: Send the pipeline result to a Google Chat space
+
+inputs:
+  webhook:
+    required: true
+  status:
+    required: true
+  failed-jobs:
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/notify-webhook
+      with:
+        webhook: ${{ inputs.webhook }}
+        status: ${{ inputs.status }}
+        failed-jobs: ${{ inputs.failed-jobs }}
+        bold: "*"
+        link-template: "<{url}|View run and logs>"
+        json-key: text

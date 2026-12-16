@@ -28,3 +28,14 @@ jobs:
       tag-rules: |
         type=raw,value=dev
         type=sha,prefix=dev-
+
+  notify:
+    needs: [lint, test, build-push]
+    if: always()   # run even when a previous job failed
+    uses: ./.github/workflows/notify.yml
+    with:
+      status: ${{ contains(needs.*.result, 'failure') && 'failure' || contains(needs.*.result, 'cancelled') && 'cancelled' || 'success' }}
+      failed-jobs: ${{ needs.lint.result == 'failure' && 'lint ' || '' }}${{ needs.test.result == 'failure' && 'test ' || '' }}${{ needs.build-push.result == 'failure' && 'build-push' || '' }}
+    secrets:
+      GOOGLE_CHAT_WEBHOOK: ${{ secrets.GOOGLE_CHAT_WEBHOOK }}
+      DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
