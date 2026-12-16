@@ -678,8 +678,4 @@ describe('TodoMVC - React', function () {
     })
   })
 
-  // Intentionally failing test: demonstrates that the pipeline stops on test failure
-  it('fails on purpose (pipeline demo)', () => {
-    expect(true).to.equal(false)
-  })
 })

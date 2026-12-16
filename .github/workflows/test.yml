@@ -42,9 +42,11 @@ jobs:
           wait-on-timeout: 60
 
       - name: Save image
+        if: github.event_name == 'push'
         run: docker save todomvc:ci -o /tmp/todomvc.tar
 
       - name: Upload image
+        if: github.event_name == 'push'
         uses: actions/upload-artifact@v4
         with:
           name: todomvc-image

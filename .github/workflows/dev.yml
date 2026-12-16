@@ -1,9 +1,10 @@
-name: CI/CD
+name: Dev
 
 on:
   push:
+    branches: [dev]
+  pull_request:
     branches: [main]
-    tags: ["v*"]
 
 permissions:
   contents: read
@@ -18,9 +19,12 @@ jobs:
 
   build-push:
     needs: test
+    if: github.event_name == 'push'
     permissions:
       contents: read
       packages: write
     uses: ./.github/workflows/build-push.yml
     with:
-      image-tag: ${{ github.sha }}
+      tag-rules: |
+        type=raw,value=dev
+        type=sha,prefix=dev-

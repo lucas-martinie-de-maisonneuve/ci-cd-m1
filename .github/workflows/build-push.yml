@@ -3,8 +3,8 @@ name: Build & push
 on:
   workflow_call:
     inputs:
-      image-tag:
-        description: "Tag of the image pushed to GHCR"
+      tag-rules:
+        description: "metadata-action tag rules (one per line)"
         required: true
         type: string
 
@@ -23,6 +23,14 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Compute image tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          flavor: latest=false
+          tags: ${{ inputs.tag-rules }}
+
       - name: Download image
         uses: actions/download-artifact@v4
         with:
@@ -31,8 +39,10 @@ jobs:
 
       - name: Load, tag and push
         env:
-          IMAGE: ghcr.io/${{ github.repository }}:${{ inputs.image-tag }}
+          TAGS: ${{ steps.meta.outputs.tags }}
         run: |
           docker load -i /tmp/todomvc.tar
-          docker tag todomvc:ci "$IMAGE"
-          docker push "$IMAGE"
+          for tag in $TAGS; do
+            docker tag todomvc:ci "$tag"
+            docker push "$tag"
+          done
