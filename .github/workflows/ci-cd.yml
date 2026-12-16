@@ -23,4 +23,6 @@ jobs:
       packages: write
     uses: ./.github/workflows/build-push.yml
     with:
-      image-tag: ${{ github.sha }}
+      tag-rules: |
+        type=sha
+        type=ref,event=tag
