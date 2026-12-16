@@ -21,7 +21,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          load: true          # keep the image on the runner, no push
+          load: true
           tags: todomvc:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -40,3 +40,13 @@ jobs:
           config: baseUrl=http://localhost:8080
           wait-on: http://localhost:8080/healthz
           wait-on-timeout: 60
+
+      - name: Save image
+        run: docker save todomvc:ci -o /tmp/todomvc.tar
+
+      - name: Upload image
+        uses: actions/upload-artifact@v4
+        with:
+          name: todomvc-image
+          path: /tmp/todomvc.tar
+          retention-days: 1
