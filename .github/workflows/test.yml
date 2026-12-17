@@ -14,17 +14,14 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Build image
-        uses: docker/build-push-action@v6
+      - name: Download image
+        uses: actions/download-artifact@v4
         with:
-          context: .
-          load: true
-          tags: todomvc:ci
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          name: todomvc-image
+          path: /tmp
+
+      - name: Load image
+        run: docker load -i /tmp/todomvc.tar
 
       - name: Start container
         run: docker run -d --name todomvc -p 8080:80 todomvc:ci
@@ -40,15 +37,3 @@ jobs:
           config: baseUrl=http://localhost:8080
           wait-on: http://localhost:8080/healthz
           wait-on-timeout: 60
-
-      - name: Save image
-        if: github.event_name == 'push'
-        run: docker save todomvc:ci -o /tmp/todomvc.tar
-
-      - name: Upload image
-        if: github.event_name == 'push'
-        uses: actions/upload-artifact@v4
-        with:
-          name: todomvc-image
-          path: /tmp/todomvc.tar
-          retention-days: 1

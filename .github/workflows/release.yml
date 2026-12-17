@@ -11,16 +11,39 @@ jobs:
   lint:
     uses: ./.github/workflows/lint.yml
 
-  test:
+  build:
     needs: lint
+    uses: ./.github/workflows/build.yml
+
+  test:
+    needs: build
     uses: ./.github/workflows/test.yml
 
-  build-push:
-    needs: test
+  scan:
+    needs: build
+    uses: ./.github/workflows/scan.yml
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  push:
+    needs: [test, scan]
     permissions:
       contents: read
       packages: write
-    uses: ./.github/workflows/build-push.yml
+    uses: ./.github/workflows/push.yml
     with:
       tag-rules: |
         type=ref,event=tag
+        type=raw,value=latest
+
+  notify:
+    needs: [lint, build, test, scan, push]
+    if: always()
+    uses: ./.github/workflows/notify.yml
+    with:
+      status: ${{ contains(needs.*.result, 'failure') && 'failure' || contains(needs.*.result, 'cancelled') && 'cancelled' || 'success' }}
+      failed-jobs: ${{ needs.lint.result == 'failure' && 'lint ' || '' }}${{ needs.build.result == 'failure' && 'build ' || '' }}${{ needs.test.result == 'failure' && 'test ' || '' }}${{ needs.scan.result == 'failure' && 'scan ' || '' }}${{ needs.push.result == 'failure' && 'push' || '' }}
+    secrets:
+      GOOGLE_CHAT_WEBHOOK: ${{ secrets.GOOGLE_CHAT_WEBHOOK }}
+      DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}

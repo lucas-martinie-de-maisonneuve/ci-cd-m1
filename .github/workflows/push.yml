@@ -1,4 +1,4 @@
-name: Build & push
+name: Push
 
 on:
   workflow_call:
@@ -9,7 +9,7 @@ on:
         type: string
 
 jobs:
-  build-push:
+  push:
     name: Push tested image (GHCR)
     runs-on: ubuntu-latest
     permissions:
