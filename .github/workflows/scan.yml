@@ -1,0 +1,36 @@
+name: Scan
+
+on:
+  workflow_call:
+    secrets:
+      DOCKERHUB_USERNAME:
+        required: true
+      DOCKERHUB_TOKEN:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: Vulnerability scan (Docker Scout)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download image
+        uses: actions/download-artifact@v4
+        with:
+          name: todomvc-image
+          path: .
+
+      - name: Scan image
+        # Pinned to the v1.30.0 commit: a tag can be moved, a commit SHA cannot
+        uses: docker/scout-action@b265cd48f8a1451d2680815b3e8dc4ed65ee16e7 # v1.30.0
+        with:
+          command: cves
+          image: archive://todomvc.tar      # the tested image, from the build job
+          only-severities: critical,high
+          only-fixed: true                  # only vulnerabilities that have a fix
+          exit-code: false                  # report only for now
+          write-comment: false              # no PR comment (needs extra permissions)
+          dockerhub-user: ${{ secrets.DOCKERHUB_USERNAME }}
+          dockerhub-password: ${{ secrets.DOCKERHUB_TOKEN }}
