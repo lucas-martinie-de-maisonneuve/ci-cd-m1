@@ -30,7 +30,7 @@ jobs:
       - name: Checkout actions
         uses: actions/checkout@v4
         with:
-          sparse-checkout: .github/actions   # only the actions, not the whole repo
+          sparse-checkout: .github/actions
 
       - name: Send to Google Chat
         uses: ./.github/actions/notify-google-chat
