@@ -1,0 +1,70 @@
+name: Notify webhook
+description: Build the pipeline result message and post it to a chat webhook
+
+inputs:
+  webhook:
+    description: Webhook URL
+    required: true
+  status:
+    description: "Overall result: success, failure or cancelled"
+    required: true
+  failed-jobs:
+    description: Names of the failed jobs
+    required: false
+    default: ""
+  bold:
+    description: Bold marker of the chat syntax (e.g. ** or *)
+    required: true
+  link-template:
+    description: Link syntax, {url} is replaced by the run URL
+    required: true
+  json-key:
+    description: JSON key holding the message (e.g. content or text)
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Send message
+      shell: bash
+      env:
+        WEBHOOK: ${{ inputs.webhook }}
+        STATUS: ${{ inputs.status }}
+        FAILED_JOBS: ${{ inputs.failed-jobs }}
+        BOLD: ${{ inputs.bold }}
+        LINK_TEMPLATE: ${{ inputs.link-template }}
+        JSON_KEY: ${{ inputs.json-key }}
+        WORKFLOW: ${{ github.workflow }}
+        EVENT: ${{ github.event_name }}
+        REF_NAME: ${{ github.ref_name }}
+        REF_TYPE: ${{ github.ref_type }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        PR_TITLE: ${{ github.event.pull_request.title }}
+        HEAD_REF: ${{ github.head_ref }}
+        BASE_REF: ${{ github.base_ref }}
+        SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        COMMIT_MSG: ${{ github.event.head_commit.message }}
+        AUTHOR: ${{ github.actor }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        if [ "$STATUS" = "success" ]; then ICON="✅"; else ICON="❌"; fi
+        COMMIT="Commit: ${SHA::7}"
+        if [ -n "$COMMIT_MSG" ]; then COMMIT="$COMMIT - ${COMMIT_MSG%%$'\n'*}"; fi
+
+        # One array entry per line of the message
+        LINES=("$ICON ${BOLD}${WORKFLOW}${BOLD}: $STATUS")
+        if [ "$EVENT" = "pull_request" ]; then
+          LINES+=("Event: pull request #$PR_NUMBER ($HEAD_REF → $BASE_REF)")
+          LINES+=("PR: $PR_TITLE")
+        elif [ "$REF_TYPE" = "tag" ]; then
+          LINES+=("Event: tag $REF_NAME")
+        else
+          LINES+=("Event: push on $REF_NAME")
+        fi
+        LINES+=("$COMMIT" "Author: $AUTHOR")
+        if [ -n "$FAILED_JOBS" ]; then LINES+=("Failed: $FAILED_JOBS"); fi
+        LINES+=("${LINK_TEMPLATE//'{url}'/$RUN_URL}")
+
+        printf '%s\n' "${LINES[@]}" \
+          | jq -Rs --arg key "$JSON_KEY" '{($key): rtrimstr("\n")}' \
+          | curl -fsS -X POST -H "Content-Type: application/json" -d @- "$WEBHOOK"

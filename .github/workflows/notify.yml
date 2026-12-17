@@ -1,0 +1,56 @@
+name: Notify
+
+on:
+  workflow_call:
+    inputs:
+      status:
+        description: "Overall result: success, failure or cancelled"
+        required: true
+        type: string
+      failed-jobs:
+        description: "Names of the failed jobs"
+        required: false
+        type: string
+        default: ""
+    secrets:
+      GOOGLE_CHAT_WEBHOOK:
+        required: true
+      DISCORD_WEBHOOK:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  # No "needs" between the two jobs: they run in parallel
+  google-chat:
+    name: Google Chat
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout actions
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/actions   # only the actions, not the whole repo
+
+      - name: Send to Google Chat
+        uses: ./.github/actions/notify-google-chat
+        with:
+          webhook: ${{ secrets.GOOGLE_CHAT_WEBHOOK }}
+          status: ${{ inputs.status }}
+          failed-jobs: ${{ inputs.failed-jobs }}
+
+  discord:
+    name: Discord
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout actions
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/actions
+
+      - name: Send to Discord
+        uses: ./.github/actions/notify-discord
+        with:
+          webhook: ${{ secrets.DISCORD_WEBHOOK }}
+          status: ${{ inputs.status }}
+          failed-jobs: ${{ inputs.failed-jobs }}
