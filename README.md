@@ -21,7 +21,7 @@ L'application est alors disponible à l'adresse affichée par `npm run serve` (l
 
 ## Lancer avec Docker
 
-L'image est multi-stage : Node 22 construit l'application, puis nginx (alpine) sert uniquement les fichiers générés.
+L'image est multi-stage : Node 22 construit l'application, puis nginx (branche stable, variante `alpine-slim`) sert uniquement les fichiers générés. Les paquets Alpine sont mis à jour pendant le build (`apk upgrade`).
 
 ```bash
 docker build -t todomvc .
@@ -78,29 +78,41 @@ npx cypress open
 
 | Fichier | Déclencheur | Rôle |
 |---|---|---|
-| `dev.yml` | push sur `dev`, PR vers `main` | lint → test → image de dev (pas d'image sur une PR) → notification |
+| `dev.yml` | push sur `dev`, PR vers `main` | lint → build → test et scan en parallèle → image de dev (pas d'image sur une PR) → notification |
 | `tag.yml` | push sur `main` | calcule la version et pousse le tag |
-| `release.yml` | tag `v*` | lint → test → image de release |
+| `release.yml` | tag `v*` | lint → build → test et scan en parallèle → image de release → notification |
 | `lint.yml` | réutilisable | ESLint + vérification des types |
-| `test.yml` | réutilisable | build de l'image, tests Cypress contre le conteneur, sauvegarde de l'image testée |
-| `build-push.yml` | réutilisable | tague et pousse sur GHCR l'image testée, sans la reconstruire |
+| `build.yml` | réutilisable | construit l'image (avec cache) et la transmet aux autres jobs par artefact |
+| `test.yml` | réutilisable | lance l'image construite et exécute les tests Cypress contre le conteneur |
+| `scan.yml` | réutilisable | analyse les vulnérabilités de l'image avec Docker Scout |
+| `push.yml` | réutilisable | tague et pousse sur GHCR l'image testée, sans la reconstruire |
 | `notify.yml` | réutilisable | notification Google Chat et Discord, en parallèle |
 
 Les actions composites de `.github/actions/` regroupent l'envoi des notifications : `notify-webhook` construit et envoie le message, `notify-discord` et `notify-google-chat` ne contiennent que la syntaxe propre à chaque canal.
 
 Principes :
 
-- **Arrêt au premier échec** : chaque job dépend du précédent (`needs`). Si le lint ou les tests échouent, aucune image n'est publiée.
+- **Arrêt au premier échec** : chaque job dépend du précédent (`needs`). Si le lint, le build ou les tests échouent, aucune image n'est publiée.
+- **Vérifications en parallèle** : une fois l'image construite, les tests et le scan de vulnérabilités tournent en même temps. Le push attend les deux.
 - **Image construite une seule fois** : l'image poussée sur GHCR est exactement celle qui a passé les tests (transmise par artefact entre les jobs).
 - **Cache Docker** : les couches de l'image sont gardées dans le cache GitHub Actions entre deux runs (Buildx).
-- **Tests sur une PR** : une PR vers `main` (depuis `dev` ou une branche de hotfix) lance le lint et les tests sur le résultat du merge.
+- **Tests sur une PR** : une PR vers `main` (depuis `dev` ou une branche de hotfix) lance le lint, le build, les tests et le scan sur le résultat du merge.
+
+### Politique de sécurité de l'image
+
+| Workflow | Vulnérabilités analysées | Effet |
+|---|---|---|
+| `dev.yml` | critiques et élevées, avec correctif disponible | alerte : l'image est publiée, la notification affiche ⚠️ |
+| `release.yml` | critiques, avec correctif disponible | bloquant : aucune image de release n'est publiée |
+
+Une image de dev n'est pas exposée aux utilisateurs : on alerte sans bloquer le travail. Une image de production ne doit contenir aucune faille critique corrigeable. Les failles élevées restent signalées à chaque push sur `dev`.
 
 ### Tags d'image et versions
 
 | Origine | Tags de l'image sur GHCR |
 |---|---|
 | push sur `dev` | `dev` (dernière version de dev) et `dev-<sha court>` |
-| tag Git `vX.Y.Z` | `vX.Y.Z` |
+| tag Git `vX.Y.Z` | `vX.Y.Z` et `latest` (dernière release) |
 
 La version est calculée automatiquement au merge dans `main`, à partir des commits ajoutés depuis le dernier tag :
 
@@ -120,6 +132,8 @@ Les PR vers `main` doivent être mergées avec **« Create a merge commit »** :
 | `RELEASE_TOKEN` | Jeton personnel (fine-grained, *Contents: Read and write*) pour pousser le tag. Un tag poussé avec `GITHUB_TOKEN` ne déclencherait pas `release.yml`. |
 | `GOOGLE_CHAT_WEBHOOK` | URL du webhook de l'espace Google Chat |
 | `DISCORD_WEBHOOK` | URL du webhook du salon Discord |
+| `DOCKERHUB_USERNAME` | Identifiant Docker Hub, requis par Docker Scout |
+| `DOCKERHUB_TOKEN` | Jeton Docker Hub en lecture seule, requis par Docker Scout |
 
 `GITHUB_TOKEN` est fourni automatiquement à chaque run et sert à pousser les images sur GHCR.
 
@@ -133,9 +147,10 @@ Ces actions ne sont pas écrites dans ce dépôt. Voici ce qu'elles font à notr
 | `actions/setup-node` | Installe Node.js et met en cache le dossier npm (`~/.npm`). |
 | `actions/upload-artifact` / `download-artifact` | Transmettent un fichier (ici l'image testée, `todomvc.tar`) d'un job à l'autre dans le même run. |
 | `docker/setup-buildx-action` | Prépare Buildx, le constructeur d'images capable d'exporter son cache vers GitHub Actions. |
-| `docker/build-push-action` | Construit l'image (équivalent de `docker build`), avec le cache `gha`. |
+| `docker/build-push-action` | Construit l'image (équivalent de `docker build`), avec le cache `gha`. Le push est fait à part, sur l'image testée. |
 | `docker/login-action` | Connexion au registre GHCR (équivalent de `docker login`). |
 | `docker/metadata-action` | Calcule les tags de l'image selon des règles (`dev`, `dev-<sha>`, nom du tag Git) et met le nom en minuscules. |
+| `docker/scout-action` | Liste les vulnérabilités connues (CVE) des paquets de l'image. Épinglée par SHA de commit plutôt que par tag. |
 | `cypress-io/github-action` | Voir ci-dessous. |
 | `mathieudutour/github-tag-action` | Voir ci-dessous. |
 
@@ -189,3 +204,7 @@ Avec `default_bump: false`, aucun tag n'est créé si les commits ne contiennent
 | **SemVer** (Semantic Versioning) | Numérotation `MAJEUR.MINEUR.PATCH` : majeur pour un changement incompatible, mineur pour une fonctionnalité, patch pour une correction. |
 | **Tag Git** | Étiquette fixe posée sur un commit, ici le numéro de version (`v0.1.0`). |
 | **Webhook** | URL qui reçoit des messages par requête HTTP. Ici, elle permet à la CI de poster dans Google Chat et Discord. |
+| **CVE** (Common Vulnerabilities and Exposures) | Identifiant public d'une faille de sécurité connue (`CVE-2026-...`), avec sa gravité et les versions corrigées. |
+| **Scan de vulnérabilités** | Comparaison des paquets d'une image avec les bases de CVE, pour repérer les versions affectées. |
+| **Surface d'attaque** | Ensemble de ce qu'un attaquant peut viser. Moins l'image contient de paquets, moins elle offre de failles possibles. |
+| **Épinglage par SHA** | Référencer une action par l'empreinte de son commit plutôt que par un tag, qu'un attaquant pourrait déplacer vers du code malveillant. |
