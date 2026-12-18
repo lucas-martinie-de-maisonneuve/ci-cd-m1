@@ -8,8 +8,12 @@ permissions:
 
 jobs:
   test:
-    name: Cypress tests (Docker image)
+    name: Cypress tests (${{ matrix.browser }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, firefox, edge]
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -34,6 +38,7 @@ jobs:
         # 4. Wait for the app (curl -sf http://localhost:8080/healthz)
         # 5. Run the tests (npx cypress run --config baseUrl=http://localhost:8080)
         with:
+          browser: ${{ matrix.browser }}
           config: baseUrl=http://localhost:8080
           wait-on: http://localhost:8080/healthz
           wait-on-timeout: 60
