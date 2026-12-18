@@ -12,10 +12,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Download image
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: todomvc-image
           path: /tmp
@@ -27,7 +27,7 @@ jobs:
         run: docker run -d --name todomvc -p 8080:80 todomvc:ci
 
       - name: Run Cypress tests
-        uses: cypress-io/github-action@v6
+        uses: cypress-io/github-action@v7
         # 1. Install dependencies (npm ci)
         # 2. Cache npm and the Cypress binary (~/.npm, ~/.cache/Cypress)
         # 3. Check the Cypress binary (npx cypress verify)

@@ -12,6 +12,11 @@ on:
         required: false
         type: string
         default: ""
+      warnings:
+        description: "Warning shown even when the run succeeded"
+        required: false
+        type: string
+        default: ""
     secrets:
       GOOGLE_CHAT_WEBHOOK:
         required: true
@@ -28,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout actions
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           sparse-checkout: .github/actions
 
@@ -38,13 +43,14 @@ jobs:
           webhook: ${{ secrets.GOOGLE_CHAT_WEBHOOK }}
           status: ${{ inputs.status }}
           failed-jobs: ${{ inputs.failed-jobs }}
+          warnings: ${{ inputs.warnings }}
 
   discord:
     name: Discord
     runs-on: ubuntu-latest
     steps:
       - name: Checkout actions
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           sparse-checkout: .github/actions
 
@@ -54,3 +60,4 @@ jobs:
           webhook: ${{ secrets.DISCORD_WEBHOOK }}
           status: ${{ inputs.status }}
           failed-jobs: ${{ inputs.failed-jobs }}
+          warnings: ${{ inputs.warnings }}

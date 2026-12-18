@@ -2,11 +2,26 @@ name: Scan
 
 on:
   workflow_call:
+    inputs:
+      blocking:
+        description: "Fail the job when vulnerabilities are found"
+        required: false
+        type: boolean
+        default: true
+      severities:
+        description: "Severities checked by the scan"
+        required: false
+        type: string
+        default: critical,high
     secrets:
       DOCKERHUB_USERNAME:
         required: true
       DOCKERHUB_TOKEN:
         required: true
+    outputs:
+      vulnerable:
+        description: "true when the scan found vulnerabilities"
+        value: ${{ jobs.scan.outputs.vulnerable }}
 
 permissions:
   contents: read
@@ -15,22 +30,25 @@ jobs:
   scan:
     name: Vulnerability scan (Docker Scout)
     runs-on: ubuntu-latest
+    outputs:
+      vulnerable: ${{ steps.scout.outcome == 'failure' }}
     steps:
       - name: Download image
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: todomvc-image
           path: .
 
       - name: Scan image
-        # Pinned to the v1.30.0 commit: a tag can be moved, a commit SHA cannot
-        uses: docker/scout-action@b265cd48f8a1451d2680815b3e8dc4ed65ee16e7 # v1.30.0
+        id: scout
+        continue-on-error: ${{ !inputs.blocking }}
+        uses: docker/scout-action@b265cd48f8a1451d2680815b3e8dc4ed65ee16e7
         with:
           command: cves
-          image: archive://todomvc.tar      # the tested image, from the build job
-          only-severities: critical,high
-          only-fixed: true                  # only vulnerabilities that have a fix
-          exit-code: false                  # report only for now
-          write-comment: false              # no PR comment (needs extra permissions)
+          image: archive://todomvc.tar
+          only-severities: ${{ inputs.severities }}
+          only-fixed: true
+          exit-code: true
+          write-comment: false
           dockerhub-user: ${{ secrets.DOCKERHUB_USERNAME }}
           dockerhub-password: ${{ secrets.DOCKERHUB_TOKEN }}
