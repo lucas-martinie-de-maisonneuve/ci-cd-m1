@@ -8,6 +8,11 @@ on:
         required: false
         type: boolean
         default: true
+      severities:
+        description: "Severities checked by the scan"
+        required: false
+        type: string
+        default: critical,high
     secrets:
       DOCKERHUB_USERNAME:
         required: true
@@ -41,7 +46,7 @@ jobs:
         with:
           command: cves
           image: archive://todomvc.tar
-          only-severities: critical,high
+          only-severities: ${{ inputs.severities }}
           only-fixed: true
           exit-code: true
           write-comment: false

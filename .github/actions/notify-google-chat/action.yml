@@ -9,6 +9,9 @@ inputs:
   failed-jobs:
     required: false
     default: ""
+  warnings:
+    required: false
+    default: ""
 
 runs:
   using: composite
@@ -18,6 +21,7 @@ runs:
         webhook: ${{ inputs.webhook }}
         status: ${{ inputs.status }}
         failed-jobs: ${{ inputs.failed-jobs }}
+        warnings: ${{ inputs.warnings }}
         bold: "*"
         link-template: "<{url}|View run and logs>"
         json-key: text
