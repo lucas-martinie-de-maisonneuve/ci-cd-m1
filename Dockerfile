@@ -13,7 +13,8 @@ COPY . .
 RUN npm run build
 
 # ---------- Stage 2: lightweight final image (static nginx) ----------
-FROM nginx:1.29-alpine
+FROM nginx:1.30-alpine-slim
+RUN apk upgrade --no-cache
 
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="todomvc" \
